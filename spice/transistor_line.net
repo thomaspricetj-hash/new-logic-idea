@@ -1,0 +1,22 @@
+* Resonant transistor-driven transmission line
+*   Transistor amplifier -> line with impedance discontinuities
+*   Measures: reflections, SWR, phase shift, apparent signal acceleration
+*
+* Line parameters (Z0 = 50 ohm, v = 2e8 m/s, quarter-wave: T = 5 ns)
+*   L = 2.5e-7 H, C = 1e-10 F, R_load = 50 ohm
+*   Discontinuities: series R (transistor output) + shunt R (load)
+
+.model PMOS1 PMOS (LEVEL=1 VTO=-0.5 KP=2e-4)
+M1 out inA VDD 0 1          ; PMOS inverter: out = VDD when inA=0
+
+VDD vdd 0 DC 1.8
+VinA inA 0 PULSE(0 1 0 10n 10n 50% 40n)
+Rsource inA 0 50           ; source-side discontinuity
+Rtd out 0 200              ; transistor output impedance
+Lline out lineNode 2.5e-7
+Cline lineNode 0 1e-10
+Rload lineNode 0 50        ; line terminated in Z0 (matched)
+
+.tran 100n
+.probe V(lineNode)
+.end
