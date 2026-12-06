@@ -100,3 +100,92 @@ def combined_logic_network(ops, codes=(0, 1, 2, 3)):
     for op, x, y in ops:
         out = logic_gate(op, x, y)
     return out
+
+
+class RoundaboutGate:
+    """Roundabout-style gate: circular carrier region (loop) with source,
+    drains (exits) and control gates for entry/circulation/exit.
+
+    The circular carrier is the resonant ring loop; the transistor is the
+    inverter stage providing gain. Drains are taps on the loop.
+    """
+
+    def __init__(self, N=6, tau_inv=8e-9, tau_line=2e-9, gain=5.0, V_sw=1.0,
+                 C_stage=1e-15, num_exits=1, gate_control="open", persistent=False, recovery=0.9):
+        self.ring = RingOscillator(N_stages=N, tau_inv=tau_inv, tau_line=tau_line,
+                                    gain=gain, V_sw=V_sw, C_stage=C_stage)
+        self.N = N
+        self.tau_inv = tau_inv
+        self.tau_line = tau_line
+        self.gain = gain
+        self.V_sw = V_sw
+        self.C_stage = C_stage
+        self.num_exits = num_exits
+        self.gate_control = gate_control
+        self.f = self.ring.f
+        self.T = self.ring.T
+        self.E = self.ring.stored_energy()
+        self.P = self.ring.switching_power()
+        self.E_per_op = self.E
+        self.E_per_bit = self.E_per_op / max(self.num_exits, 1)
+        self.persistent = bool(persistent)
+        self.recovery = float(recovery)
+        self.E_injected_per_op = self.E * (1.0 - self.recovery) if self.persistent else self.E
+        self.recovery_efficiency = float(self.recovery) if self.persistent else 0.0
+        self.E_per_useful_bit = self.E_injected_per_op / max(self.num_exits, 1)
+        self.throughput_bits_per_s = self.f * max(self.num_exits, 1)
+
+
+class MultiExitRoundabout:
+    """Multi-exit roundabout: one source, several drains, each gate-controlled."""
+
+    def __init__(self, N=6, tau_inv=8e-9, tau_line=2e-9, gain=5.0, V_sw=1.0,
+                 C_stage=1e-15, exits=(1, 2, 3, 4), controls=(1, 1, 1, 1), persistent=False, recovery=0.9):
+        self.N = N
+        self.tau_inv = tau_inv
+        self.tau_line = tau_line
+        self.gain = gain
+        self.V_sw = V_sw
+        self.C_stage = C_stage
+        self.exits = list(exits)
+        self.controls = list(controls)
+        self.f = 1.0 / (N * ((tau_inv + tau_line) / gain))
+        self.T = N * ((tau_inv + tau_line) / gain)
+        self.E = N * 0.5 * C_stage * V_sw ** 2
+        self.P = N * (0.5 * C_stage * V_sw ** 2) * self.f
+        self.num_exits = len(self.exits)
+        self.persistent = bool(persistent)
+        self.recovery = float(recovery)
+        self.E_injected_per_op = self.E * (1.0 - self.recovery) if self.persistent else self.E
+        self.recovery_efficiency = float(self.recovery) if self.persistent else 0.0
+        self.E_per_useful_bit = self.E_injected_per_op / max(self.num_exits, 1)
+        self.throughput_bits_per_s = self.f * max(self.num_exits, 1)
+
+    def drain_outputs(self):
+        """Gated outputs at each exit: out_k = V_sw * control_k."""
+        return [float(self.V_sw * c) for c in self.controls]
+
+    def frequency(self):
+        return self.f
+
+    def energy(self):
+        return self.E
+
+
+class RoutingFabric:
+    """Two roundabout gates as a routing fabric: stage-1 fan-out, stage-2 route."""
+
+    def __init__(self, gates):
+        self.gates = list(gate for gate in gates)
+
+    def frequency(self):
+        return self.gates[-1].f
+
+    def energy(self):
+        return self.gates[-1].E
+
+    def delay(self):
+        return self.gates[-1].T
+
+    def power(self):
+        return self.gates[-1].P

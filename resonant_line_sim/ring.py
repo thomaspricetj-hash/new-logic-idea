@@ -23,6 +23,7 @@ class RingOscillator:
         self.gain = float(gain)
         self.V_sw = float(V_sw)
         self.C_stage = float(C_stage)
+        self.leak_R = 1e5
         self.tau_stage = (self.tau_inv + self.tau_line) / self.gain
         self.T = self.N * self.tau_stage
         self.f = 1.0 / self.T
@@ -31,6 +32,10 @@ class RingOscillator:
     def stored_energy(self):
         """Resonant energy sloshing in the loop (all stage capacitors)."""
         return self.N * 0.5 * self.C_stage * self.V_sw ** 2
+
+    def leakage_power(self):
+        """Leakage power (resistor per stage)."""
+        return self.N * (self.V_sw ** 2) / max(self.leak_R, 1e-12)
 
     def switching_power(self):
         """Transistor switching power: energy per charge cycle * event rate."""

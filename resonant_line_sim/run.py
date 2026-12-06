@@ -44,9 +44,36 @@ def run_all():
     print("  normal:  %.3e J/bit, f=%.3e Hz" % (bench["normal"]["E_per_op"] / bench["normal"]["bits_per_op"], bench["normal"]["f"]))
     print("  combined: %.3e J/bit, f=%.3e Hz" % (bench["combined"]["E_per_op"] / bench["combined"]["bits_per_op"], bench["combined"]["f"]))
     plots.plot_combined_benchmark(f"{PLOTS_DIR}/plot_09_combined_benchmark.png", bench["normal"], bench["combined"])
+    from .logic import RoundaboutGate as _RG, RingOscillator as _RO
+    _ro = _RO(6, 8e-9, 2e-9, 5.0, 1.0, 1e-15)
+    _rg = _RG(6, 8e-9, 2e-9, 5.0, 1.0, 1e-15, 1, "open")
+    plots.plot_multiexit_performance(f"{PLOTS_DIR}/plot_10_multiexit.png", _ro, _rg)
 
-    from .logic import logic_gate, combined_logic_network
+    bench_norm = engine.normalized_benchmark(6, 8e-9, 2e-9, 5.0, 1.0, 1e-15)
+    recovery_rows = engine.normalized_recovery_sweep(recoveries=(0.5, 0.7, 0.8, 0.9, 0.95, 0.99))
+    plots.plot_normalized_benchmark(f"{PLOTS_DIR}/plot_11_normalized_benchmark.png", bench_norm)
+    plots.plot_recovery_sweep(f"{PLOTS_DIR}/plot_12_recovery_sweep.png", recovery_rows)
+    print("Normalized benchmark (normal / combined / persistent):")
+    for d in (bench_norm["normal"], bench_norm["combined"], bench_norm["persistent"]):
+        print("  %-24s E/useful bit=%.3e J, E/instr=%.3e J, E_inj/op=%.3e J, f=%.3e Hz, thr=%.3e bits/s"
+              % (d["label"], d["E_per_useful_bit"], d["E_per_instruction"], d["E_injected_per_op"], d["f"], d["throughput_bits_per_s"]))
+
+    from .logic import logic_gate, combined_logic_network, RoundaboutGate
+    rb = RoundaboutGate(6, 8e-9, 2e-9, 5.0, 1.0, 1e-15, 1, "open")
+    print("Roundabout gate (baseline-equivalent): f=%.3e Hz, T=%.3e s, E=%.3e J, P=%.3e W" % (rb.f, rb.T, rb.E, rb.P))
+    base_f = 8.333333333333333e+07; base_T = 1.2e-08; base_E = 3.0000000000000002e-15; base_P = 2.5e-07
+    print("Roundabout comparison vs baseline (equal params):")
+    print("  switching f: %.3e vs %.3e Hz" % (base_f, rb.f))
+    print("  delay T: %.3e vs %.3e s" % (base_T, rb.T))
+    print("  energy: %.3e vs %.3e J" % (base_E, rb.E))
+    print("  power: %.3e vs %.3e W" % (base_P, rb.P))
+    leak_base = base_N * base_V2 / 1e5 if False else 0.0
+    print("  leakage: n/a vs %.3e W" % (rb.ring.leakage_power() if hasattr(rb, 'ring') else 0.0))
     print("Combined-state logic network (AND then XOR):", combined_logic_network([("AND", 3, 2), ("XOR", 2, 3)], (3, 2, 3, 0)))
+    from .engine import compare_techs
+    techs = compare_techs()
+    for k, v in techs.items():
+        print("Tech %s: f=%.3e Hz, T=%.3e s, E=%.3e J, P=%.3e W" % (v["label"], v["f"], v["T"], v["E"], v["P"]))
     for op in ("AND", "XOR"):
         table = [[(a, b, logic_gate(op, a, b)) for b in (0, 1, 2, 3)] for a in (0, 1, 2, 3)]
         print("Combined-state logic %s:" % op, table)
@@ -61,5 +88,14 @@ def run_all():
     for r in gain_rows:
         print("  gain=%g -> f_osc=%.3e Hz, T=%.3e s" % (r["gain"], r["frequency"], r["period"]))
 
+    _rg_pers = RoundaboutGate(6, 8e-9, 2e-9, 5.0, 1.0, 1e-15, 4, "open", persistent=True)
+    print("Dual roundabout (4 exits) + persistent tank: f=%.3e Hz, E_inj/op=%.3e J, E/useful bit=%.3e J, thr=%.3e bits/s, recovery=%.2f"
+          % (_rg_pers.f, _rg_pers.E_injected_per_op, _rg_pers.E_per_useful_bit, _rg_pers.throughput_bits_per_s, _rg_pers.recovery))
+    from .logic import MultiExitRoundabout as _MEX
+    _mex_pers = _MEX(6, 8e-9, 2e-9, 5.0, 1.0, 1e-15, exits=(1, 2, 3, 4), persistent=True)
+    print("Multi-exit roundabout (4 exits) + persistent tank: E_inj/op=%.3e J, E/useful bit=%.3e J, thr=%.3e bits/s, recovery=%.2f"
+          % (_mex_pers.E_injected_per_op, _mex_pers.E_per_useful_bit, _mex_pers.throughput_bits_per_s, _mex_pers.recovery))
+
     return {"ts": ts, "V_L": V_L, "I_L": I_L, "E": E, "ring": ring,
-            "cable_rows": cable_rows, "gain_rows": gain_rows, "mismatch_rows": mismatch_rows}
+            "cable_rows": cable_rows, "gain_rows": gain_rows, "mismatch_rows": mismatch_rows,
+            "normalized_benchmark": bench_norm, "recovery_sweep": recovery_rows}

@@ -145,3 +145,66 @@ def plot_combined_benchmark(path, normal, combined):
     fig.tight_layout()
     fig.savefig(path, dpi=140)
     plt.close(fig)
+
+
+def plot_multiexit_performance(path, normal_gate, multi_exit):
+    """Multi-exit roundabout vs normal gate: performance comparison."""
+    fig, ax = plt.subplots(figsize=(8, 5))
+    metrics = [
+        ("f [Hz]", normal_gate.f, multi_exit.f, "frequency"),
+        ("T [s]", normal_gate.T, multi_exit.T, "delay"),
+        ("E [J]", normal_gate.stored_energy(), multi_exit.E, "energy"),
+        ("P [W]", normal_gate.switching_power(), multi_exit.P, "power"),
+        ("E_per_bit [J]", normal_gate.stored_energy(), multi_exit.E / max(multi_exit.num_exits, 1), "energy_per_bit"),
+    ]
+    for label, n_val, m_val, name in metrics:
+        ax.bar([label, label + " (multi)"], [n_val, m_val], alpha=0.6)
+    ax.set_ylabel("value")
+    ax.set_title("Multi-exit roundabout vs normal gate performance")
+    ax.grid(alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(path, dpi=140)
+    plt.close(fig)
+
+
+def plot_normalized_benchmark(path, bench):
+    """Final normalized benchmark: energy per useful bit, per instruction, throughput."""
+    designs = [bench["normal"], bench["combined"], bench["persistent"]]
+    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(11, 4.5))
+    labels = [d["label"] for d in designs]
+    E_bits = [d["E_per_useful_bit"] for d in designs]
+    thru = [d["throughput_bits_per_s"] for d in designs]
+    ax.bar(labels, E_bits, alpha=0.6, color=["#4C72B0", "#55A868", "#C44E52"])
+    ax.set_xlabel("design"); ax.set_ylabel("energy per useful bit [J]")
+    ax.set_title("Normalized benchmark: energy per useful bit (normal / combined / persistent)")
+    ax.grid(alpha=0.3)
+    ax2.plot(labels, thru, "o-", color="#4C72B0")
+    ax2.set_xlabel("design"); ax2.set_ylabel("throughput [bits/s]")
+    ax2.set_title("Normalized benchmark: throughput")
+    ax2.grid(alpha=0.3)
+    for a in (ax, ax2):
+        a.tick_params(axis="x", rotation=15)
+    fig.tight_layout()
+    fig.savefig(path, dpi=140)
+    plt.close(fig)
+
+
+def plot_recovery_sweep(path, rows):
+    """Recovery efficiency sweep: external energy injected per useful bit vs recovery."""
+    recoveries = [r["recovery"] for r in rows]
+    E_inj = [r["E_injected_per_op"] for r in rows]
+    thru = [r["throughput_bits_per_s"] for r in rows]
+    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(11, 4.5))
+    ax.bar(["%.0f%%" % (100.0 * r) for r in recoveries], E_inj, alpha=0.6, color="#4C72B0")
+    ax.set_xlabel("recovery efficiency"); ax.set_ylabel("E injected per op [J]")
+    ax.set_title("Persistent-energy recovery sweep: external energy injected per op (1000 logical ops)")
+    ax.grid(alpha=0.3)
+    ax2.plot(["%.0f%%" % (100.0 * r) for r in recoveries], thru, "o-", color="#55A868")
+    ax2.set_xlabel("recovery efficiency"); ax2.set_ylabel("throughput [bits/s]")
+    ax2.set_title("Persistent-energy recovery sweep: throughput")
+    ax2.grid(alpha=0.3)
+    for a in (ax, ax2):
+        a.tick_params(axis="x", rotation=15)
+    fig.tight_layout()
+    fig.savefig(path, dpi=140)
+    plt.close(fig)
