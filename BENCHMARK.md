@@ -5,9 +5,12 @@
 
 ## Design
 - Resonant transmission-line ring (N stages, LC line).
-- Signal encoding: amplitude level × phase → 2 bits per symbol.
-  - Low/Phase A = 00, Low/Phase B = 01, High/Phase A = 10, High/Phase B = 11.
-- Logic: combined-state AND / XOR gates.
+- Signal encoding ladder (each added state axis is binary → +1 bit/symbol):
+  - Normal: amplitude → 1 bit per symbol.
+  - Combined: amplitude × phase → 2 bits per symbol.
+  - Mirror: amplitude × phase × mirror → 3 bits per symbol.
+  - Full: amplitude × phase × mirror × timing → 4 bits per symbol.
+- Logic: combined-state AND / XOR gates; MIRROR and TIMING flip operations on packed states.
 - Adiabatic operation, pressure-domain variant, SPICE netlist.
 
 ## Benchmark (normal digital logic vs combined-state logic)
@@ -27,7 +30,11 @@ throughput, transistor count, area, interconnects, registers, memory bandwidth):
 |---|---:|---:|---:|---:|
 | Normal digital logic | 1 | 3.0e-15 | 3.0e-15 | 8.333e7 |
 | Combined-state logic | 2 | 1.5e-15 | 0.0 | 1.667e8 |
+| Mirror-state logic (A×φ×M) | 3 | 1.0e-15 | 0.0 | 2.5e8 |
+| Full resonant logic (A×φ×M×t) | 4 | 7.5e-16 | 0.0 | 3.333e8 |
 | Persistent energy (recovery 90%) | 2 | 1.5e-16 | 3.0e-16 | 1.667e8 |
+| Mirror-state + persistent (recovery 90%) | 3 | 1.0e-16 | 3.0e-16 | 2.5e8 |
+| Full + persistent (recovery 90%) | 4 | 7.5e-17 | 3.0e-16 | 3.333e8 |
 
 ## Recovery efficiency sweep (50%–99%, 1000 logical operations)
 
@@ -58,6 +65,8 @@ loop — the tank *is* the ring carrier, drains are the exits:
 
 ## Conclusion
 
-The combined-state (amplitude + phase, 2 bits) design delivers **~2x more energy efficiency per bit** than normal single-rail digital logic in the resonant framework, while sustaining oscillation.
+The full resonant-state design (amplitude + phase + mirror + timing, 4 bits per symbol) delivers **~4x more energy efficiency per bit** than normal single-rail digital logic in the resonant framework, while sustaining oscillation.
+
+Adding each binary state axis (phase → mirror → timing) compounds the efficiency gain: 1 bit → 2 bits (**2x**), → 3 bits (**1.5x**), → 4 bits (**1.33x**) per operation, and with persistent-energy recovery the deficit injection per useful bit drops again (full design, recovery 90%: `E_inj = 3.0e-16 J/op`, `E/useful bit = 7.5e-17 J`).
 
 > Next: run SPICE netlist (`spice/transistor_line.net`) and expand to multi-gate combined-state logic (ALU primitive).

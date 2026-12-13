@@ -169,14 +169,17 @@ def plot_multiexit_performance(path, normal_gate, multi_exit):
 
 def plot_normalized_benchmark(path, bench):
     """Final normalized benchmark: energy per useful bit, per instruction, throughput."""
-    designs = [bench["normal"], bench["combined"], bench["persistent"]]
+    design_keys = ["normal", "combined", "mirror", "full", "persistent",
+                   "mirror_persistent", "full_persistent"]
+    designs = [bench[k] for k in design_keys if k in bench]
     fig, (ax, ax2) = plt.subplots(1, 2, figsize=(11, 4.5))
     labels = [d["label"] for d in designs]
     E_bits = [d["E_per_useful_bit"] for d in designs]
     thru = [d["throughput_bits_per_s"] for d in designs]
-    ax.bar(labels, E_bits, alpha=0.6, color=["#4C72B0", "#55A868", "#C44E52"])
+    colors = ["#4C72B0", "#55A868", "#9467BD", "#C44E52", "#8C564B", "#17BECF", "#E971C2"]
+    ax.bar(labels, E_bits, alpha=0.6, color=colors[:len(designs)])
     ax.set_xlabel("design"); ax.set_ylabel("energy per useful bit [J]")
-    ax.set_title("Normalized benchmark: energy per useful bit (normal / combined / persistent)")
+    ax.set_title("Normalized benchmark: energy per useful bit")
     ax.grid(alpha=0.3)
     ax2.plot(labels, thru, "o-", color="#4C72B0")
     ax2.set_xlabel("design"); ax2.set_ylabel("throughput [bits/s]")

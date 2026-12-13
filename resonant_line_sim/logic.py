@@ -82,14 +82,58 @@ class PressureLogicRing:
         return self.E
 
 
+MIRROR_STATES = 2   # mirror axis: symmetric / antisymmetric
+TIMING_STATES = 2   # timing axis: early / late
+
+
+def capacity_bits(*state_counts):
+    """Information capacity per symbol: log2(prod of state counts) [bits].
+
+    Design ladder (each added state axis is binary -> exactly +1 bit/symbol):
+      normal   : (amp)               -> capacity_bits(2)          = 1 bit/symbol
+      combined : (amp, phase)       -> capacity_bits(2, 2)       = 2 bits/symbol
+      mirror   : (amp, phase, mirror)-> capacity_bits(2, 2, 2)     = 3 bits/symbol
+      full     : (amp, phase, mirror, timing)
+                                        -> capacity_bits(2, 2, 2, 2) = 4 bits/symbol
+    """
+    n = 1.0
+    for s in state_counts:
+        n *= float(s)
+    return float(np.log2(n)) if n > 1 else 0.0
+
+
+def pack_state(amp, phase=0, mirror=0, timing=0):
+    """Pack (amp, phase, mirror, timing) into a single resonant symbol.
+
+    Bit layout (MSB -> LSB): amp, phase, mirror, timing.
+    """
+    return ((int(amp) & 1) << 3) | ((int(phase) & 1) << 2) | ((int(mirror) & 1) << 1) | (int(timing) & 1)
+
+
+def unpack_state(code):
+    """Unpack a resonant symbol code into (amp, phase, mirror, timing)."""
+    c = int(code)
+    return ((c >> 3) & 1, (c >> 2) & 1, (c >> 1) & 1, c & 1)
+
+
 def logic_gate(op, a, b):
-    """Logic gate on 2-bit combined states (value encoded as amp/phase bits)."""
+    """Logic gate on packed resonant states (bit fields: amp, phase, mirror, timing).
+
+    AND / OR / XOR are field-wise bitwise logic on the packed symbol.
+    MIRROR flips the mirror axis (symmetric <-> antisymmetric).
+    TIMING flips the timing axis (early <-> late).
+    """
+    a, b = int(a), int(b)
     if op == "AND":
         return int(a & b)
     if op == "OR":
         return int(a | b)
     if op == "XOR":
         return int(a ^ b)
+    if op == "MIRROR":
+        return int(a ^ (1 << 1))
+    if op == "TIMING":
+        return int(a ^ (1 << 0))
     raise ValueError(f"unsupported op: {op}")
 
 

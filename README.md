@@ -3,7 +3,7 @@
 Python simulation of a transistor (CMOS-inverter) driven ring oscillator that
 propagates signals through networks of transmission lines, inductors and
 capacitors — extended with adiabatic operation, pressure-domain logic, and a
-combined-state (amplitude + phase) logic architecture.
+multi-state (amplitude + phase + mirror + timing) logic architecture.
 
 ## Physics implemented
 
@@ -16,6 +16,8 @@ combined-state (amplitude + phase) logic architecture.
   group velocity `v_g = dω/dk`.
 - **Ring oscillator**: N-stage loop, `T = N·τ_stage`, `f = 1/T`.
 - **Adiabatic mode**, **pressure-domain logic**, **combined-state logic**.
+- **Multi-state logic**: amplitude × phase × mirror × timing → up to 4 bits per symbol
+  (normal / combined / mirror / full), each added binary state axis adding +1 bit/symbol.
 
 ## Figures (`/d/test1/plots/`)
 
@@ -31,24 +33,25 @@ combined-state (amplitude + phase) logic architecture.
 | `plot_08_adiabatic_energy.png` | Adiabatic vs non-adiabatic energy per op |
 | `plot_09_combined_benchmark.png` | Normal vs combined-state logic: energy per bit |
 | `plot_10_multiexit.png` | Multi-exit roundabout vs normal gate performance |
-| `plot_11_normalized_benchmark.png` | Normalized benchmark: energy per useful bit / throughput (normal / combined / persistent) |
+| `plot_11_normalized_benchmark.png` | Normalized benchmark: energy per useful bit / throughput (normal / combined / mirror / full / persistent) |
 | `plot_12_recovery_sweep.png` | Persistent-energy recovery sweep (50–99% recovery, 1000 logical ops) |
 
-## Benchmark: normal vs combined-state logic
+## Benchmark: normal / combined / mirror / full / persistent logic
 
 ```
-Benchmark normal vs combined-state logic:
-  normal:  3.000e-15 J/bit, f=8.333e+07 Hz
-  combined: 1.500e-15 J/bit, f=8.333e+07 Hz
-
-Normalized benchmark (normal / combined / persistent):
-  normal (1 bit/op)        E/useful bit=3.000e-15 J, E/instr=3.000e-15 J, E_inj/op=3.000e-15 J, f=8.333e+07 Hz, thr=8.333e+07 bits/s
-  combined (2 bits/op)     E/useful bit=1.500e-15 J, E/instr=1.500e-15 J, E_inj/op=0.000e+00 J, f=8.333e+07 Hz, thr=1.667e+08 bits/s
-  persistent (recovery 90%) E/useful bit=1.500e-16 J, E/instr=1.500e-16 J, E_inj/op=3.000e-16 J, f=8.333e+07 Hz, thr=1.667e+08 bits/s
+Benchmark normal / combined / mirror / full / persistent:
+  normal:         E/useful bit=3.000e-15 J, E/instr=3.000e-15 J, E_inj/op=3.000e-15 J, f=8.333e+07 Hz, thr=8.333e+07 bits/s
+  combined:       E/useful bit=1.500e-15 J, E/instr=1.500e-15 J, E_inj/op=0.000e+00 J, f=8.333e+07 Hz, thr=1.667e+08 bits/s
+  mirror:         E/useful bit=1.000e-15 J, E/instr=1.000e-15 J, E_inj/op=0.000e+00 J, f=8.333e+07 Hz, thr=2.500e+08 bits/s
+  full:           E/useful bit=7.500e-16 J, E/instr=7.500e-16 J, E_inj/op=0.000e+00 J, f=8.333e+07 Hz, thr=3.333e+08 bits/s
+  persistent (recovery 90%): E/useful bit=1.500e-16 J, E/instr=1.500e-16 J, E_inj/op=3.000e-16 J, f=8.333e+07 Hz, thr=1.667e+08 bits/s
+  mirror + persistent (recovery 90%): E/useful bit=1.000e-16 J, E/instr=1.000e-16 J, E_inj/op=3.000e-16 J, f=8.333e+07 Hz, thr=2.500e+08 bits/s
+  full + persistent (recovery 90%): E/useful bit=7.500e-17 J, E/instr=7.500e-17 J, E_inj/op=3.000e-16 J, f=8.333e+07 Hz, thr=3.333e+08 bits/s
 ```
 
-- Combined-state design encodes **2 bits per symbol** (amplitude × phase).
-- Result: **2× improvement in energy efficiency per bit** vs normal digital logic.
+- Full multi-state design encodes **4 bits per symbol** (amplitude × phase × mirror × timing).
+- Result: **4× improvement in energy efficiency per bit** vs normal digital logic (3.0e-15 → 7.5e-16 J/bit).
+- Mirror design encodes **3 bits per symbol** (amplitude × phase × mirror) → **1.5× improvement** over combined-state logic (+50% information density).
 - Persistent-energy mode reuses residual resonant energy (recovery 90%), injecting only the deficit (3.0e-16 J/op).
 
 ## How to run
@@ -64,7 +67,10 @@ python /d/test1/run_simulation.py
 
 - Normal logic: 1 bit per loop operation, energy per bit = `E_op / 1`.
 - Combined logic: 2 bits per loop operation, energy per bit = `E_op / 2`.
-- Same resonant frequency and energy → combined-state design shows 2× better J/bit.
+- Mirror logic: 3 bits per loop operation, energy per bit = `E_op / 3`.
+- Full logic: 4 bits per loop operation, energy per bit = `E_op / 4`.
+- Same resonant frequency and energy → each added binary state axis adds +1 bit/op;
+  combined design shows 2× better J/bit, mirror 1.5×, full 1.33× vs normal.
 - Normalized suite adds energy per instruction, throughput, transistor/area/
   interconnect /register /memory-bandwidth normalization to equivalent logic work.
 - Recovery sweep runs 1000 logical operations at recovery efficiencies

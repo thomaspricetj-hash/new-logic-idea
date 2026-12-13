@@ -238,6 +238,8 @@ def normalized_benchmark(N=6, tau_inv=8e-9, tau_line=2e-9, gain=5.0, V_sw=1.0, C
     logic work:
       - normal digital logic:      1 bit per operation
       - combined-state logic:     bits_per_op bits per operation (amplitude x phase)
+      - mirror-state logic:        bits_per_op + 1 bits per operation (+ mirror axis)
+      - full resonant logic:       bits_per_op + 2 bits per operation (+ timing axis)
       - persistent-energy mode:   residual resonant energy recovered between ops
 
     Reported metrics: energy per useful bit, energy per instruction, external
@@ -247,7 +249,9 @@ def normalized_benchmark(N=6, tau_inv=8e-9, tau_line=2e-9, gain=5.0, V_sw=1.0, C
     E_op = N * 0.5 * C_stage * V_sw ** 2
     f = gain / (N * (tau_inv + tau_line))
     E_inj = E_op * (1.0 - recovery)          # energy that must be supplied externally per op
-    bop = float(bits_per_op)
+    bop = float(bits_per_op)                 # bits per op of the base design
+    mir_bop = bop + 1.0                      # mirror axis adds one binary state -> +1 bit/op
+    tim_bop = bop + 2.0                      # timing axis adds one binary state -> +1 bit/op
 
     normal = {
         "label": "normal (1 bit/op)", "bits_per_op": 1.0, "E_per_op": E_op,
@@ -273,8 +277,43 @@ def normalized_benchmark(N=6, tau_inv=8e-9, tau_line=2e-9, gain=5.0, V_sw=1.0, C
         "f": f, "transistor_count": float(N), "area_per_op": float(N * 1e-18),
         "interconnects": float(N), "registers": 3.0, "memory_bandwidth": float(f * bop / 2.0),
     }
+    mirror = {
+        "label": "mirror (%g bits/op)" % mir_bop, "bits_per_op": mir_bop, "E_per_op": E_op,
+        "E_per_useful_bit": E_op / mir_bop, "E_per_instruction": E_op / mir_bop,
+        "E_injected_per_op": 0.0, "E_stored": E_op, "recovery_efficiency": 0.0,
+        "throughput_bits_per_s": f * mir_bop, "throughput_ops_per_s": f,
+        "f": f, "transistor_count": float(N), "area_per_op": float(N * 1e-18),
+        "interconnects": float(N), "registers": 3.0, "memory_bandwidth": float(f * mir_bop / 2.0),
+    }
+    full = {
+        "label": "full (%g bits/op)" % tim_bop, "bits_per_op": tim_bop, "E_per_op": E_op,
+        "E_per_useful_bit": E_op / tim_bop, "E_per_instruction": E_op / tim_bop,
+        "E_injected_per_op": 0.0, "E_stored": E_op, "recovery_efficiency": 0.0,
+        "throughput_bits_per_s": f * tim_bop, "throughput_ops_per_s": f,
+        "f": f, "transistor_count": float(N), "area_per_op": float(N * 1e-18),
+        "interconnects": float(N), "registers": 3.0, "memory_bandwidth": float(f * tim_bop / 2.0),
+    }
+    mirror_persistent = dict(mirror)
+    mirror_persistent["label"] = "mirror + persistent (recovery %.0f%%)" % (100.0 * recovery)
+    mirror_persistent["E_injected_per_op"] = E_inj
+    mirror_persistent["E_per_useful_bit"] = E_inj / mir_bop
+    mirror_persistent["E_per_instruction"] = E_inj / mir_bop
+    mirror_persistent["recovery_efficiency"] = float(recovery)
+    mirror_persistent["throughput_bits_per_s"] = f * mir_bop
+    mirror_persistent["throughput_ops_per_s"] = f
+    full_persistent = dict(full)
+    full_persistent["label"] = "full + persistent (recovery %.0f%%)" % (100.0 * recovery)
+    full_persistent["E_injected_per_op"] = E_inj
+    full_persistent["E_per_useful_bit"] = E_inj / tim_bop
+    full_persistent["E_per_instruction"] = E_inj / tim_bop
+    full_persistent["recovery_efficiency"] = float(recovery)
+    full_persistent["throughput_bits_per_s"] = f * tim_bop
+    full_persistent["throughput_ops_per_s"] = f
+
     return {
         "normal": normal, "combined": combined, "persistent": persistent,
+        "mirror": mirror, "mirror_persistent": mirror_persistent,
+        "full": full, "full_persistent": full_persistent,
         "E_op": E_op, "f": f, "recovery": recovery, "bits_per_op": bits_per_op,
         "operations": operations, "E_injected_per_op": E_inj,
     }

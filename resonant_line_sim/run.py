@@ -53,12 +53,13 @@ def run_all():
     recovery_rows = engine.normalized_recovery_sweep(recoveries=(0.5, 0.7, 0.8, 0.9, 0.95, 0.99))
     plots.plot_normalized_benchmark(f"{PLOTS_DIR}/plot_11_normalized_benchmark.png", bench_norm)
     plots.plot_recovery_sweep(f"{PLOTS_DIR}/plot_12_recovery_sweep.png", recovery_rows)
-    print("Normalized benchmark (normal / combined / persistent):")
-    for d in (bench_norm["normal"], bench_norm["combined"], bench_norm["persistent"]):
-        print("  %-24s E/useful bit=%.3e J, E/instr=%.3e J, E_inj/op=%.3e J, f=%.3e Hz, thr=%.3e bits/s"
+    print("Normalized benchmark (normal / combined / mirror / full / persistent):")
+    for d in (bench_norm["normal"], bench_norm["combined"], bench_norm["mirror"], bench_norm["full"],
+              bench_norm["persistent"], bench_norm["mirror_persistent"], bench_norm["full_persistent"]):
+        print("  %-34s E/useful bit=%.3e J, E/instr=%.3e J, E_inj/op=%.3e J, f=%.3e Hz, thr=%.3e bits/s"
               % (d["label"], d["E_per_useful_bit"], d["E_per_instruction"], d["E_injected_per_op"], d["f"], d["throughput_bits_per_s"]))
 
-    from .logic import logic_gate, combined_logic_network, RoundaboutGate
+    from .logic import logic_gate, combined_logic_network, RoundaboutGate, pack_state, capacity_bits
     rb = RoundaboutGate(6, 8e-9, 2e-9, 5.0, 1.0, 1e-15, 1, "open")
     print("Roundabout gate (baseline-equivalent): f=%.3e Hz, T=%.3e s, E=%.3e J, P=%.3e W" % (rb.f, rb.T, rb.E, rb.P))
     base_f = 8.333333333333333e+07; base_T = 1.2e-08; base_E = 3.0000000000000002e-15; base_P = 2.5e-07
@@ -70,6 +71,9 @@ def run_all():
     leak_base = base_N * base_V2 / 1e5 if False else 0.0
     print("  leakage: n/a vs %.3e W" % (rb.ring.leakage_power() if hasattr(rb, 'ring') else 0.0))
     print("Combined-state logic network (AND then XOR):", combined_logic_network([("AND", 3, 2), ("XOR", 2, 3)], (3, 2, 3, 0)))
+    print("Full-state (A, phi, M, t) design: capacity = %.1f bits/symbol (2 x 2 x 2 x 2)" % capacity_bits(2, 2, 2, 2))
+    print("Full-state logic MIRROR flip: packed=%d -> %d" % (pack_state(1, 1, 0, 0), logic_gate("MIRROR", pack_state(1, 1, 0, 0), pack_state(1, 1, 0, 0))))
+    print("Full-state logic TIMING flip: packed=%d -> %d" % (pack_state(1, 1, 0, 0), logic_gate("TIMING", pack_state(1, 1, 0, 0), pack_state(1, 1, 0, 0))))
     from .engine import compare_techs
     techs = compare_techs()
     for k, v in techs.items():
